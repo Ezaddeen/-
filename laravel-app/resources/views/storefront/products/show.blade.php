@@ -6,7 +6,11 @@
 @section('content')
 <div class="shell breadcrumbs"><a href="{{ route('home') }}">الرئيسية</a><span>/</span><a href="{{ route('products.index') }}">المنتجات</a><span>/</span><span>{{ $product['name'] }}</span></div>
 <section class="shell product-detail">
-    <div class="detail-image"><img src="{{ $product['image'] }}" alt="{{ $product['name'] }}"><span class="made-local">صورة توضيحية</span></div>
+    <div class="detail-image"><img src="{{ $product['image'] }}" alt="{{ $product['name'] }}"><span class="made-local">{{ !empty($product['image_source_url'] ?? null) ? 'صورة مرجعية مرخصة' : (str_starts_with($product['image'], '/images/demo/products/') && str_ends_with($product['image'], '.svg') ? 'رسم توضيحي' : 'صورة المنتج') }}</span>
+        @if (!empty($product['image_source_url'] ?? null))
+            <p class="product-image-attribution">المصدر: <a href="{{ $product['image_source_url'] }}" target="_blank" rel="noopener noreferrer">صفحة الصورة الأصلية</a> · {{ $product['image_attribution'] }} · <a href="{{ $product['image_license_url'] }}" target="_blank" rel="noopener noreferrer">{{ $product['image_license'] }}</a></p>
+        @endif
+    </div>
     <div class="detail-copy">
         <span class="eyebrow">{{ $product['category'] }} · {{ $product['city'] }}</span>
         <h1>{{ $product['name'] }}</h1>

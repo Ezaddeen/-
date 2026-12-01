@@ -49,7 +49,8 @@ class SellerApplications extends Page
             $application = SellerApplication::query()->lockForUpdate()->findOrFail($id);
             abort_unless($application->status === 'pending', 409);
             $application->update(['status' => 'rejected', 'review_note' => trim($this->reason), 'reviewed_by' => auth()->id(), 'reviewed_at' => now()]);
-            $application->user()->update(['is_seller' => false]);
+            $user = $application->user()->firstOrFail();
+            $user->update(['is_seller' => $user->sellerApplications()->where('status', 'approved')->exists()]);
             AuditLog::create(['user_id' => auth()->id(), 'action' => 'reject_store', 'entity_type' => SellerApplication::class, 'entity_id' => $id, 'description' => 'رفض متجر '.$application->shop_name]);
         });
         $this->reason = '';

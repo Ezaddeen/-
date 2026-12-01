@@ -17,8 +17,12 @@
     <link rel="stylesheet" href="{{ asset('css/checkout.css') }}">
     <link rel="stylesheet" href="{{ asset('css/seller.css') }}">
     <link rel="stylesheet" href="{{ asset('css/seller-dashboard.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/multi-store.css') }}">
     <link rel="stylesheet" href="{{ asset('css/seller-application.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/maps.css') }}">
     <link rel="stylesheet" href="{{ asset('css/brand.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/visual-search.css') }}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
 <body>
     <header class="site-header">
@@ -80,6 +84,7 @@
         </div>
         <div class="shell footer-bottom"><span>© {{ date('Y') }} بصمة الحرفيين</span><span>حكايات حرفية من محافظات اليمن</span></div>
     </footer>
-    <script src="{{ asset('js/storefront.js') }}?v=3" defer></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+    <script src="{{ asset('js/storefront.js') }}?v=5" defer></script>
 </body>
 </html>

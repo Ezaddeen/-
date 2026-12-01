@@ -6,9 +6,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\SellerApplication;
 use App\Support\DemoCatalog;
+use App\Support\SanaaLocations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -116,8 +120,14 @@ class SellerController extends Controller
     {
         $product = $this->validateProduct($request);
         $slug = 'piece-'.Str::lower(Str::random(8));
+        $store = $this->activeStore($request);
         $profile = $this->sellerProfile($request);
-        $request->user()->products()->create($this->normalizeProduct($product, $slug, $profile, $request->user()->id));
+        $imageUrl = $product['image_url'] ?? null;
+        unset($product['image_url']);
+        $product['image'] = $request->hasFile('image')
+            ? '/'.ltrim(Storage::disk('public')->url($request->file('image')->store('products', 'public')), '/')
+            : $imageUrl;
+        $request->user()->products()->create($this->normalizeProduct($product, $slug, $profile, $request->user()->id, $store));
 
         return redirect()->route('seller.products.index')->with('status', 'تمت إضافة المنتج إلى قائمة متجرك.');
     }
@@ -143,7 +153,25 @@ class SellerController extends Controller
 
         $product = $this->validateProduct($request);
         $productRecord = $request->user()->products()->where('slug', $slug)->firstOrFail();
-        $productRecord->update($this->normalizeProduct($product, $slug, $this->sellerProfile($request), $request->user()->id));
+        $store = $this->activeStore($request);
+        $imageUrl = $product['image_url'] ?? null;
+        unset($product['image_url']);
+        if ($request->hasFile('image')) {
+            $product['image'] = '/'.ltrim(Storage::disk('public')->url($request->file('image')->store('products', 'public')), '/');
+            $product['image_source_url'] = null;
+            $product['image_attribution'] = null;
+            $product['image_license'] = null;
+            $product['image_license_url'] = null;
+        } elseif ($imageUrl !== null) {
+            $product['image'] = $imageUrl;
+            $product['image_source_url'] = null;
+            $product['image_attribution'] = null;
+            $product['image_license'] = null;
+            $product['image_license_url'] = null;
+        } else {
+            $product['image'] = $productRecord->image;
+        }
+        $productRecord->update($this->normalizeProduct($product, $slug, $this->sellerProfile($request), $request->user()->id, $store));
 
         return redirect()->route('seller.products.index')->with('status', 'تم تحديث بيانات المنتج.');
     }
@@ -177,10 +205,38 @@ class SellerController extends Controller
         abort_if($nextStatus === null, 422);
         $validated = $request->validate(['status' => ['required', 'in:'.$nextStatus]]);
 
-        $persistedOrder = Order::query()->where('reference', $reference)->firstOrFail();
-        $history = $persistedOrder->history;
-        $history[] = ['status' => $validated['status'], 'at' => now()->format('Y-m-d H:i')];
-        $persistedOrder->update(['status' => $validated['status'], 'history' => $history]);
+        $store = $this->activeStore($request);
+        DB::transaction(function () use ($request, $reference, $validated, $store): void {
+            $persistedOrder = Order::query()->where('reference', $reference)->lockForUpdate()->firstOrFail();
+            abort_if($persistedOrder->status === 'ملغى', 422);
+
+            $items = $persistedOrder->items;
+            $statuses = [];
+            foreach ($items as &$item) {
+                if ($this->itemBelongsToSeller($item, $request, $store)) {
+                    $currentStatus = $item['seller_status'] ?? $persistedOrder->status;
+                    abort_unless($this->nextStatus($currentStatus) === $validated['status'], 422);
+
+                    $item['seller_status'] = $validated['status'];
+                    $item['seller_history'] ??= [];
+                    $item['seller_history'][] = ['status' => $validated['status'], 'at' => now()->format('Y-m-d H:i')];
+                }
+
+                $statuses[] = $item['seller_status'] ?? $persistedOrder->status;
+            }
+            unset($item);
+
+            $orderStatus = $this->aggregateOrderStatus($statuses);
+            $history = $persistedOrder->history;
+            if ($orderStatus !== $persistedOrder->status) {
+                $history[] = ['status' => $orderStatus, 'at' => now()->format('Y-m-d H:i')];
+            }
+            $persistedOrder->update([
+                'items' => $items,
+                'status' => $orderStatus,
+                'history' => $history,
+            ]);
+        });
 
         return redirect()->route('seller.orders.show', $reference)->with('status', 'تم تحديث حالة الطلب.');
     }
@@ -197,21 +253,28 @@ class SellerController extends Controller
         $profile = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'craft' => ['required', 'string', 'max:100'],
-            'governorate' => ['required', 'string', 'max:80'],
-            'city' => ['required', 'string', 'max:100'],
+            'governorate' => ['required', 'string', 'in:'.implode(',', SanaaLocations::governorates())],
+            'city' => ['required', 'string', 'in:'.implode(',', array_values(array_unique(array_merge(
+                SanaaLocations::districts('أمانة العاصمة'),
+                SanaaLocations::districts('محافظة صنعاء'),
+            ))))],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
             'about' => ['required', 'string', 'min:20', 'max:600'],
             'phone' => ['required', 'string', 'min:7', 'max:20', 'regex:/^[0-9+()\-\s]+$/'],
             'logo_url' => ['nullable', 'url', 'max:500'],
             'banner_url' => ['nullable', 'url', 'max:500'],
             'website' => ['nullable', 'url', 'max:255'],
         ]);
-        $application = $request->user()->sellerApplication;
-        if ($application?->status === 'approved') {
-            $application->update([
+        $store = $this->activeStore($request);
+        if ($store !== null) {
+            $store->update([
                 'shop_name' => $profile['name'],
                 'craft' => $profile['craft'],
                 'governorate' => $profile['governorate'],
                 'city' => $profile['city'],
+                'latitude' => $profile['latitude'],
+                'longitude' => $profile['longitude'],
                 'about' => $profile['about'],
                 'phone' => $profile['phone'],
                 'logo_url' => $profile['logo_url'] ?? null,
@@ -225,10 +288,27 @@ class SellerController extends Controller
         return redirect()->route('seller.profile')->with('status', 'تم تحديث ملف المشروع.');
     }
 
+    public function selectStore(Request $request): RedirectResponse
+    {
+        $validated = $request->validate(['store_id' => ['required', 'integer']]);
+        $store = $request->user()->sellerApplications()
+            ->where('status', 'approved')
+            ->findOrFail($validated['store_id']);
+        $request->session()->put('active_seller_store_id', $store->id);
+
+        return redirect()->route('seller.dashboard')->with('status', 'تم التبديل إلى متجر '.$store->shop_name.'.');
+    }
+
     // يجلب منتجات البائع من قاعدة البيانات ويجهزها للعرض.
     private function sellerProducts(Request $request): array
     {
-        return $request->user()->products()->latest('id')->get()
+        $store = $this->activeStore($request);
+        $products = $request->user()->products();
+        $store === null
+            ? $products->whereNull('seller_application_id')
+            : $products->where('seller_application_id', $store->id);
+
+        return $products->latest('id')->get()
             ->map(fn (Product $product): array => $product->toViewData())->all();
     }
 
@@ -247,26 +327,46 @@ class SellerController extends Controller
     // يتحقق من حقول المنتج والسعر والصورة والمخزون والقيم المسموحة.
     private function validateProduct(Request $request): array
     {
+        $isCreating = $request->isMethod('POST');
+
         return $request->validate([
             'name' => ['required', 'string', 'min:3', 'max:120'],
             'category' => ['required', 'string', 'in:'.implode(',', array_column($this->catalog->categories(), 'name'))],
             'price' => ['required', 'integer', 'min:1', 'max:100000000'],
             'city' => ['required', 'string', 'max:100'],
             'description' => ['required', 'string', 'min:10', 'max:500'],
-            'image' => ['required', 'url', 'max:500'],
+            'image' => [
+                'nullable',
+                ...($isCreating ? ['required_without:image_url'] : []),
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:5120',
+            ],
+            'image_url' => [
+                'nullable',
+                ...($isCreating ? ['required_without:image'] : []),
+                'url:https',
+                'max:500',
+                function (string $attribute, mixed $value, \Closure $fail) use ($request): void {
+                    if ($request->hasFile('image') && filled($value)) {
+                        $fail('اختر ملف صورة أو رابطًا، ولا تستخدم الخيارين معًا.');
+                    }
+                },
+            ],
             'stock' => ['required', 'integer', 'min:0', 'max:100000'],
         ]);
     }
 
     // يجهز بيانات المنتج للحفظ ويربطه بمالك المتجر وبياناته الأساسية.
-    private function normalizeProduct(array $product, string $slug, array $profile, int $sellerId): array
+    private function normalizeProduct(array $product, string $slug, array $profile, int $sellerId, ?SellerApplication $store): array
     {
         $product['slug'] = $slug;
         $product['artisan'] = $profile['name'];
-        $product['artisan_slug'] = 'seller-'.$sellerId;
+        $product['artisan_slug'] = $store?->store_slug ?? 'seller-'.$sellerId;
         $product['rating'] = 'جديد';
         $product['story'] = $product['description'];
         $product['seller_user_id'] = $sellerId;
+        $product['seller_application_id'] = $store?->id;
 
         return $product;
     }
@@ -275,19 +375,25 @@ class SellerController extends Controller
     private function sellerOrders(Request $request): array
     {
         $sellerOrders = [];
+        $store = $this->activeStore($request);
 
         foreach (Order::query()->latest()->get() as $persistedOrder) {
             $order = $persistedOrder->toViewData();
             $items = array_values(array_filter(
                 $order['items'],
-                fn (array $item): bool => $request->user()->is_admin
-                    || (int) ($item['seller_user_id'] ?? 0) === (int) $request->user()->id,
+                fn (array $item): bool => $this->itemBelongsToSeller($item, $request, $store),
             ));
             if ($items === []) {
                 continue;
             }
 
+            foreach ($items as &$item) {
+                $item['seller_status'] ??= $order['status'];
+            }
+            unset($item);
+
             $order['items'] = $items;
+            $order['status'] = $this->aggregateOrderStatus(array_column($items, 'seller_status'));
             $order['subtotal'] = array_sum(array_map(fn (array $item): int => $item['price'] * $item['quantity'], $items));
             $order['total'] = $order['subtotal'];
             $sellerOrders[$order['reference']] = $order;
@@ -296,16 +402,38 @@ class SellerController extends Controller
         return $sellerOrders;
     }
 
+    private function itemBelongsToSeller(array $item, Request $request, ?SellerApplication $store): bool
+    {
+        return $request->user()->is_admin
+            || ($store !== null
+                ? (int) ($item['seller_application_id'] ?? 0) === (int) $store->id
+                : (int) ($item['seller_user_id'] ?? 0) === (int) $request->user()->id
+                    && empty($item['seller_application_id']));
+    }
+
+    private function aggregateOrderStatus(array $statuses): string
+    {
+        $orderedStatuses = array_values(array_filter(
+            self::ORDER_STATUSES,
+            fn (string $status): bool => in_array($status, $statuses, true),
+        ));
+
+        return $orderedStatuses[0] ?? ($statuses[0] ?? self::ORDER_STATUSES[0]);
+    }
+
     // يجلب بيانات المتجر من طلب الانضمام المعتمد أو الجلسة المؤقتة.
     private function sellerProfile(Request $request): array
     {
-        $application = $request->user()->sellerApplication;
-        if ($application?->status === 'approved') {
+        $application = $this->activeStore($request);
+        if ($application !== null) {
             return [
                 'name' => $application->shop_name,
+                'store_slug' => $application->store_slug,
                 'craft' => $application->craft,
                 'governorate' => $application->governorate,
                 'city' => $application->city,
+                'latitude' => $application->latitude,
+                'longitude' => $application->longitude,
                 'about' => $application->about,
                 'phone' => $application->phone,
                 'logo_url' => $application->logo_url,
@@ -316,9 +444,12 @@ class SellerController extends Controller
 
         return $request->session()->get('seller_profile', [
             'name' => $request->user()->name,
+            'store_slug' => null,
             'craft' => 'فخار وخزف يدوي',
             'governorate' => 'أمانة العاصمة',
             'city' => 'صنعاء القديمة',
+            'latitude' => null,
+            'longitude' => null,
             'about' => 'ورشة عائلية تعمل على تشكيل قطع خزفية للاستخدام اليومي، مع اهتمام بالتفاصيل والألوان الهادئة.',
             'phone' => '+967 7XX XXX XXX',
             'logo_url' => null,
@@ -327,12 +458,31 @@ class SellerController extends Controller
         ]);
     }
 
+    private function activeStore(Request $request): ?SellerApplication
+    {
+        $stores = $request->user()->sellerApplications()->where('status', 'approved');
+        $selectedStoreId = $request->session()->get('active_seller_store_id');
+        $store = $selectedStoreId === null ? null : $stores->find($selectedStoreId);
+
+        if ($store === null) {
+            $store = $request->user()->sellerApplications()->where('status', 'approved')->oldest('id')->first();
+        }
+
+        if ($store === null) {
+            $request->session()->forget('active_seller_store_id');
+        } else {
+            $request->session()->put('active_seller_store_id', $store->id);
+        }
+
+        return $store;
+    }
+
     // يحسب الحالة التالية في سلسلة حالات تجهيز الطلب.
     private function nextStatus(string $current): ?string
     {
         $index = array_search($current, self::ORDER_STATUSES, true);
 
-        return $index === false ? self::ORDER_STATUSES[0] : (self::ORDER_STATUSES[$index + 1] ?? null);
+        return $index === false ? null : (self::ORDER_STATUSES[$index + 1] ?? null);
     }
 
     // يحسب مبيعات الأيام الماضية لتقرير لوحة البائع.

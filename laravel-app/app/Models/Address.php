@@ -16,13 +16,19 @@ class Address extends Model
         'landmark',
         'phone',
         'note',
+        'latitude',
+        'longitude',
         'is_default',
     ];
 
     // يحول حالة العنوان الافتراضي إلى قيمة منطقية واضحة.
     protected function casts(): array
     {
-        return ['is_default' => 'boolean'];
+        return [
+            'is_default' => 'boolean',
+            'latitude' => 'float',
+            'longitude' => 'float',
+        ];
     }
 
     // يربط عنوان التوصيل بحساب مالكه.
@@ -43,6 +49,8 @@ class Address extends Model
             'landmark' => $this->landmark,
             'phone' => $this->phone,
             'note' => $this->note,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
             'is_default' => $this->is_default,
         ];
     }

@@ -9,14 +9,18 @@ use Illuminate\Database\Seeder;
 
 class DemoCatalogSeeder extends Seeder
 {
-    // يضيف منتجات كتالوج العرض دون استبدال مخزون السجلات الموجودة.
+    // يضيف منتجات العرض ويحدّث مسار صورها دون استبدال بقية بياناتها.
     public function run(): void
     {
         foreach (app(DemoCatalog::class)->products() as $product) {
-            Product::query()->firstOrCreate(
+            $record = Product::query()->firstOrCreate(
                 ['slug' => $product['slug']],
                 [...$product, 'seller_user_id' => null],
             );
+
+            if ($record->seller_user_id === null && $record->image !== $product['image']) {
+                $record->update(['image' => $product['image']]);
+            }
         }
     }
 }

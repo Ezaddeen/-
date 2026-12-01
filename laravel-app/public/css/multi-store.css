@@ -1,0 +1,10 @@
+.seller-store-switcher{display:grid;gap:7px;padding:12px;margin-bottom:12px;border:1px solid var(--line);background:#fffefa}
+.seller-store-switcher label{font-size:10px;font-weight:600}
+.seller-store-switcher select{width:100%;min-height:38px;border:1px solid var(--line);background:#fffefa;padding:7px;font:inherit;font-size:10px}
+.seller-store-switcher .button{min-height:36px;font-size:10px}
+.seller-add-store,.seller-pending-store{display:block;margin-top:12px;padding:10px;background:#f4f2eb;color:var(--forest);font-size:10px}
+.seller-pending-store{color:var(--muted)}
+@media(max-width:600px){
+    .seller-store-switcher{min-width:190px;margin:0 0 8px;padding:8px}
+    .seller-add-store,.seller-pending-store{margin-top:7px;padding:8px;white-space:nowrap}
+}

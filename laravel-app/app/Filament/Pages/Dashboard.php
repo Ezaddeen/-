@@ -127,7 +127,7 @@ class Dashboard extends BaseDashboard
             'products' => Product::query()->count(),
             'period_orders' => (clone $orders)->count(),
             'period_total' => (int) (clone $orders)->sum('total'),
-            'pending_payments' => Order::query()->whereIn('payment_status', ['بانتظار المراجعة', 'بانتظار التواصل'])->count(),
+            'pending_payments' => Order::query()->whereIn('payment_status', ['بانتظار المراجعة', 'بانتظار التواصل', 'محاكاة - غير مدفوع'])->count(),
         ];
 
         $series = [];

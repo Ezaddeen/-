@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <title>حلوى السمسم</title>
+  <rect width="800" height="800" fill="#f4f0e5"/>
+  <rect x="42" y="42" width="716" height="716" rx="18" fill="#fffefa" stroke="#d5cbb7" stroke-width="3"/>
+  <rect x="116" y="105" width="568" height="430" rx="24" fill="#e9eee5"/>
+  <g data-product-kind="sesame-candy" stroke="#183c32" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="260" y="225" width="280" height="220" rx="35" fill="#e5c181"/><g fill="#a45b3f" stroke="none"><circle cx="315" cy="280" r="10"/><circle cx="370" cy="260" r="10"/><circle cx="425" cy="300" r="10"/><circle cx="485" cy="270" r="10"/><circle cx="330" cy="355" r="10"/><circle cx="400" cy="385" r="10"/><circle cx="475" cy="355" r="10"/></g>
+  </g>
+  <text x="400" y="610" fill="#183c32" font-family="Tahoma,Arial,sans-serif" font-size="40" font-weight="700" text-anchor="middle">حلوى السمسم</text>
+  <text x="400" y="670" fill="#777b72" font-family="Tahoma,Arial,sans-serif" font-size="25" text-anchor="middle">حلويات البيت اليمني</text>
+  <text x="400" y="720" fill="#ad5941" font-family="Tahoma,Arial,sans-serif" font-size="22" text-anchor="middle">رسم توضيحي لنوع المنتج</text>
+</svg>

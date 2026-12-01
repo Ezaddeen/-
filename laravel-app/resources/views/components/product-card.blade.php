@@ -2,7 +2,8 @@
     <div class="product-image">
         <a href="{{ route('products.show', $product['slug']) }}" style="position:absolute;inset:0">
         <img src="{{ $product['image'] }}" alt="{{ $product['name'] }}" loading="lazy">
-        <span class="made-local">صورة توضيحية</span>
+        <span class="made-local">{{ !empty($product['image_source_url'] ?? null) ? 'صورة مرجعية مرخصة' : (str_starts_with($product['image'], '/images/demo/products/') && str_ends_with($product['image'], '.svg') ? 'رسم توضيحي' : 'صورة المنتج') }}</span>
+        @if (!empty($product['match_score']))<span class="visual-match-score">مطابقة {{ $product['match_score'] }}%</span>@endif
         </a>
         @auth
             <form method="POST" action="{{ route('favorites.toggle', $product['slug']) }}">

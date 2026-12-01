@@ -1,11 +1,11 @@
 @extends('layouts.storefront')
 {{-- يعرض طلب إنشاء متجر وحالات المراجعة والنموذج والحقول المطلوبة. --}}
 
-@section('title', 'ابدأ البيع | بصمة الحرفيين')
+@section('title', ($additionalStore ? 'إضافة متجر' : 'ابدأ البيع').' | بصمة الحرفيين')
 
 @section('content')
 <section class="seller-heading shell">
-    <div><span class="eyebrow">أنشئ متجرك في بصمة الحرفيين</span><h1>قدّم <em>متجرك</em></h1><p>حدّد هوية المتجر والمكان الذي يصنع منه، وسيراجع فريق الإدارة الطلب قبل تفعيل مساحة البيع.</p></div>
+    <div><span class="eyebrow">أنشئ متجرك في بصمة الحرفيين</span><h1>{{ $additionalStore ? 'أضف' : 'قدّم' }} <em>{{ $additionalStore ? 'متجرًا جديدًا' : 'متجرك' }}</em></h1><p>{{ $additionalStore ? 'يمكن لحسابك إدارة عدة متاجر. سيظهر المتجر الجديد بعد اعتماده.' : 'حدّد هوية المتجر والمكان الذي يصنع منه، وسيراجع فريق الإدارة الطلب قبل تفعيل مساحة البيع.' }}</p></div>
 </section>
 <section class="seller-application-page shell">
     @unless ($application?->status === 'pending')
@@ -29,7 +29,7 @@
 
     @if (!$application || $application->status === 'rejected')
         <div class="seller-form-panel seller-application-form-panel">
-            <form class="seller-form" action="{{ route('seller-application.store') }}" method="POST">
+            <form class="seller-form" action="{{ $additionalStore ? route('seller.stores.store') : route('seller-application.store') }}" method="POST">
                 @csrf
                 <div class="seller-form-grid">
                     <div class="seller-field seller-field-wide"><label for="shop_name">اسم المشروع أو المتجر</label><input id="shop_name" name="shop_name" value="{{ old('shop_name', $application?->shop_name) }}" required minlength="2" maxlength="100">@error('shop_name')<small class="field-error">{{ $message }}</small>@enderror</div>
@@ -40,11 +40,12 @@
                     <div class="seller-field"><label for="craft">الحرفة أو النشاط</label><input id="craft" name="craft" value="{{ old('craft', $application?->craft) }}" required maxlength="100">@error('craft')<small class="field-error">{{ $message }}</small>@enderror</div>
                     <div class="seller-field"><label for="phone">رقم التواصل</label><input id="phone" name="phone" value="{{ old('phone', $application?->phone ?? auth()->user()->phone) }}" inputmode="tel" required minlength="7" maxlength="20">@error('phone')<small class="field-error">{{ $message }}</small>@enderror</div>
                     <div class="seller-field"><label for="governorate">المحافظة</label><select id="governorate" name="governorate" required><option value="">اختر المحافظة</option>@foreach ($governorates as $governorate)<option value="{{ $governorate }}" @selected(old('governorate', $application?->governorate) === $governorate)>{{ $governorate }}</option>@endforeach</select>@error('governorate')<small class="field-error">{{ $message }}</small>@enderror</div>
-                    <div class="seller-field"><label for="city">المدينة أو المديرية</label><input id="city" name="city" value="{{ old('city', $application?->city) }}" required maxlength="100">@error('city')<small class="field-error">{{ $message }}</small>@enderror</div>
+                    <div class="seller-field"><label for="city">المديرية</label><select id="city" name="city" required>@foreach (array_unique(array_merge(\App\Support\SanaaLocations::districts('أمانة العاصمة'), \App\Support\SanaaLocations::districts('محافظة صنعاء'))) as $district)<option value="{{ $district }}" @selected(old('city', $application?->city) === $district)>{{ $district }}</option>@endforeach</select>@error('city')<small class="field-error">{{ $message }}</small>@enderror</div>
+                    <div class="seller-field seller-field-wide"><div class="location-picker" data-location-picker data-latitude="{{ old('latitude', $application?->latitude ?? '') }}" data-longitude="{{ old('longitude', $application?->longitude ?? '') }}"><div class="location-picker-heading"><strong>حدد موقع متجرك بدقة</strong><button class="quiet-link" type="button" data-location-current>استخدم موقعي الحالي</button></div><p class="location-status" data-location-status role="status">انقر على الخريطة لتحديد الموقع أو اسحب الدبوس.</p><div class="location-map" data-location-map></div><input type="hidden" name="latitude" value="{{ old('latitude', $application?->latitude) }}" data-location-latitude>@error('latitude')<small class="field-error">{{ $message }}</small>@enderror<input type="hidden" name="longitude" value="{{ old('longitude', $application?->longitude) }}" data-location-longitude>@error('longitude')<small class="field-error">{{ $message }}</small>@enderror</div></div>
                     <div class="seller-field seller-field-wide"><label for="about">عرّفنا بمشروعك ومنتجاتك</label><textarea id="about" name="about" rows="5" minlength="20" maxlength="1000" required>{{ old('about', $application?->about) }}</textarea>@error('about')<small class="field-error">{{ $message }}</small>@enderror</div>
                 </div>
                 @error('application')<p class="field-error" role="alert">{{ $message }}</p>@enderror
-                <div class="seller-form-actions"><button class="button button-dark" type="submit">إرسال طلب الانضمام</button></div>
+                <div class="seller-form-actions"><button class="button button-dark" type="submit">{{ $additionalStore ? 'إرسال طلب المتجر الجديد' : 'إرسال طلب الانضمام' }}</button>@if ($additionalStore)<a class="quiet-link" href="{{ route('seller.dashboard') }}">إلغاء</a>@endif</div>
             </form>
         </div>
     @endif

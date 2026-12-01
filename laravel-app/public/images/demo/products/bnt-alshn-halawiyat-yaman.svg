@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <title>بنت الصحن</title>
+  <rect width="800" height="800" fill="#f4f0e5"/>
+  <rect x="42" y="42" width="716" height="716" rx="18" fill="#fffefa" stroke="#d5cbb7" stroke-width="3"/>
+  <rect x="116" y="105" width="568" height="430" rx="24" fill="#e9eee5"/>
+  <g data-product-kind="layered-cake" stroke="#183c32" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="400" cy="400" rx="185" ry="55" fill="#a45b3f"/><path d="M215 330c0 65 370 65 370 0v70c0 70-370 70-370 0z" fill="#e5c181"/><ellipse cx="400" cy="330" rx="185" ry="55" fill="#f6d99d"/><path d="M255 330c0 45 290 45 290 0" fill="none" stroke="#a45b3f"/>
+  </g>
+  <text x="400" y="610" fill="#183c32" font-family="Tahoma,Arial,sans-serif" font-size="40" font-weight="700" text-anchor="middle">بنت الصحن</text>
+  <text x="400" y="670" fill="#777b72" font-family="Tahoma,Arial,sans-serif" font-size="25" text-anchor="middle">حلويات البيت اليمني</text>
+  <text x="400" y="720" fill="#ad5941" font-family="Tahoma,Arial,sans-serif" font-size="22" text-anchor="middle">رسم توضيحي لنوع المنتج</text>
+</svg>

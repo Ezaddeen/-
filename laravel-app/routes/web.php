@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Route;
 Route::controller(StorefrontController::class)->group(function () {
     Route::get('/', 'home')->name('home');
     Route::get('/products', 'products')->name('products.index');
+    Route::post('/products/search-image', 'searchByImage')->name('products.search-image');
     Route::get('/products/{slug}', 'product')->name('products.show');
     Route::get('/artisans/{slug}', 'artisan')->name('artisans.show');
     Route::get('/cart', 'cart')->name('cart.show');
@@ -56,6 +57,7 @@ Route::middleware('auth')->group(function () {
 
 Route::middleware(['auth', 'can:access-seller-workspace'])->prefix('seller')->name('seller.')->controller(SellerController::class)->group(function () {
     Route::get('/', 'dashboard')->name('dashboard');
+    Route::post('/stores/active', 'selectStore')->name('stores.select');
     Route::get('/products', 'products')->name('products.index');
     Route::get('/products/create', 'createProduct')->name('products.create');
     Route::post('/products', 'storeProduct')->name('products.store');
@@ -68,4 +70,9 @@ Route::middleware(['auth', 'can:access-seller-workspace'])->prefix('seller')->na
     Route::get('/reports', 'reports')->name('reports');
     Route::get('/profile', 'profile')->name('profile');
     Route::put('/profile', 'updateProfile')->name('profile.update');
+});
+
+Route::middleware(['auth', 'can:access-seller-workspace'])->prefix('seller')->name('seller.')->controller(SellerApplicationController::class)->group(function () {
+    Route::get('/stores/create', 'createAdditional')->name('stores.create');
+    Route::post('/stores', 'storeAdditional')->name('stores.store');
 });

@@ -1,4 +1,4 @@
-@extends('layouts.storefront')
+'@extends('layouts.storefront')
 {{-- الصفحة الرئيسية تعرض الفئات والمنتجات والحرفي المختار في أقسام المتجر. --}}
 
 @section('title', 'بصمة الحرفيين | حرف ومنتجات يمنية')

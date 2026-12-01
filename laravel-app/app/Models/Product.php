@@ -10,6 +10,7 @@ class Product extends Model
 {
     protected $fillable = [
         'seller_user_id',
+        'seller_application_id',
         'slug',
         'name',
         'category',
@@ -19,6 +20,10 @@ class Product extends Model
         'artisan_slug',
         'rating',
         'image',
+        'image_source_url',
+        'image_attribution',
+        'image_license',
+        'image_license_url',
         'description',
         'story',
         'stock',
@@ -42,10 +47,16 @@ class Product extends Model
         return $this->belongsTo(User::class, 'seller_user_id');
     }
 
+    public function sellerApplication(): BelongsTo
+    {
+        return $this->belongsTo(SellerApplication::class);
+    }
+
     public function toViewData(): array
     {
         return [
             'seller_user_id' => $this->seller_user_id,
+            'seller_application_id' => $this->seller_application_id,
             'slug' => $this->slug,
             'name' => $this->name,
             'category' => $this->category,
@@ -55,6 +66,10 @@ class Product extends Model
             'artisan_slug' => $this->artisan_slug,
             'rating' => $this->rating,
             'image' => $this->image,
+            'image_source_url' => $this->image_source_url,
+            'image_attribution' => $this->image_attribution,
+            'image_license' => $this->image_license,
+            'image_license_url' => $this->image_license_url,
             'description' => $this->description,
             'story' => $this->story,
             'stock' => $this->stock,

@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Review;
+use App\Support\SanaaLocations;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,6 +61,12 @@ class AccountController extends Controller
         return view('customer.addresses', [
             'addresses' => $request->user()->addresses()->orderByDesc('is_default')->latest()->get()
                 ->map(fn ($address): array => $address->toViewData())->all(),
+            'governorates' => SanaaLocations::governorates(),
+            'sanaaDistricts' => SanaaLocations::districts(),
+            'governorateDistricts' => [
+                'أمانة العاصمة' => SanaaLocations::districts('أمانة العاصمة'),
+                'محافظة صنعاء' => SanaaLocations::districts('محافظة صنعاء'),
+            ],
         ]);
     }
 
@@ -68,10 +75,15 @@ class AccountController extends Controller
     {
         $address = $request->validate([
             'label' => ['required', 'string', 'max:40'],
-            'governorate' => ['required', 'string', 'max:80'],
-            'city' => ['required', 'string', 'max:100'],
+            'governorate' => ['required', 'string', 'in:'.implode(',', SanaaLocations::governorates())],
+            'city' => ['required', 'string', 'in:'.implode(',', array_values(array_unique(array_merge(
+                SanaaLocations::districts('أمانة العاصمة'),
+                SanaaLocations::districts('محافظة صنعاء'),
+            ))))],
             'district' => ['required', 'string', 'max:100'],
             'landmark' => ['required', 'string', 'max:180'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
             'phone' => ['required', 'string', 'min:7', 'max:20', 'regex:/^[0-9+()\-\s]+$/'],
             'note' => ['nullable', 'string', 'max:250'],
         ]);
@@ -92,10 +104,15 @@ class AccountController extends Controller
     {
         $address = $request->validate([
             'label' => ['required', 'string', 'max:40'],
-            'governorate' => ['required', 'string', 'max:80'],
-            'city' => ['required', 'string', 'max:100'],
+            'governorate' => ['required', 'string', 'in:'.implode(',', SanaaLocations::governorates())],
+            'city' => ['required', 'string', 'in:'.implode(',', array_values(array_unique(array_merge(
+                SanaaLocations::districts('أمانة العاصمة'),
+                SanaaLocations::districts('محافظة صنعاء'),
+            ))))],
             'district' => ['required', 'string', 'max:100'],
             'landmark' => ['required', 'string', 'max:180'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
             'phone' => ['required', 'string', 'min:7', 'max:20', 'regex:/^[0-9+()\-\s]+$/'],
             'note' => ['nullable', 'string', 'max:250'],
         ]);
@@ -201,15 +218,29 @@ class AccountController extends Controller
             'address_id' => ['required', 'integer', Rule::exists('addresses', 'id')->where(
                 fn (QueryBuilder $query) => $query->where('user_id', $request->user()->id),
             )],
-            'payment_method' => ['required', 'in:cash_on_delivery,contact_seller'],
+            'payment_method' => ['required', 'in:cash_on_delivery,contact_seller,jib_wallet'],
             'customer_note' => ['nullable', 'string', 'max:300'],
         ]);
         $address = $request->user()->addresses()->findOrFail($validated['address_id'])->toViewData();
+        if ($address['latitude'] === null || $address['longitude'] === null) {
+            throw ValidationException::withMessages([
+                'address_id' => 'حدد موقع عنوان التوصيل من صفحة إدارة العناوين قبل إتمام الطلب.',
+            ]);
+        }
 
         $reference = 'BA-'.now()->format('ymd').'-'.Str::upper(Str::random(5));
-        $paymentMethod = $validated['payment_method'] === 'cash_on_delivery' ? 'الدفع عند الاستلام' : 'التنسيق مع المتجر';
+        $paymentMethod = match ($validated['payment_method']) {
+            'cash_on_delivery' => 'الدفع عند الاستلام',
+            'contact_seller' => 'التنسيق مع المتجر',
+            'jib_wallet' => 'محفظة جيب (تجريبية)',
+        };
+        $paymentStatus = match ($validated['payment_method']) {
+            'cash_on_delivery' => 'عند الاستلام',
+            'contact_seller' => 'بانتظار التواصل',
+            'jib_wallet' => 'محاكاة - غير مدفوع',
+        };
 
-        DB::transaction(function () use ($request, $reference, $paymentMethod, $items, $address, $validated): void {
+        DB::transaction(function () use ($request, $reference, $paymentMethod, $paymentStatus, $items, $address, $validated): void {
             $orderItems = [];
 
             foreach ($items as $item) {
@@ -231,7 +262,7 @@ class AccountController extends Controller
                 'reference' => $reference,
                 'status' => 'بانتظار قبول البائع',
                 'payment_method' => $paymentMethod,
-                'payment_status' => $validated['payment_method'] === 'cash_on_delivery' ? 'عند الاستلام' : 'بانتظار التواصل',
+                'payment_status' => $paymentStatus,
                 'shipment_status' => 'لم يتم الشحن',
                 'customer_note' => $validated['customer_note'] ?? null,
                 'items' => $orderItems,
@@ -287,15 +318,24 @@ class AccountController extends Controller
 
         DB::transaction(function () use ($order, $validated): void {
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
-            foreach ($locked->items as $item) {
+            abort_unless(collect($locked->items)->every(
+                fn (array $item): bool => ! isset($item['seller_status'])
+                    || $item['seller_status'] === 'بانتظار قبول البائع',
+            ), 422);
+
+            $items = $locked->items;
+            foreach ($items as &$item) {
                 Product::query()->where('slug', $item['slug'])->increment('stock', $item['quantity']);
+                $item['seller_status'] = 'ملغى';
             }
+            unset($item);
 
             $history = $locked->history;
             $history[] = ['status' => 'ملغى من العميل', 'at' => now()->format('Y-m-d H:i')];
             $locked->update([
                 'status' => 'ملغى',
                 'cancel_reason' => $validated['reason'],
+                'items' => $items,
                 'history' => $history,
             ]);
         });

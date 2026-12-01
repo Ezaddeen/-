@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(AdminUserSeeder::class);
         $this->call(DemoCatalogSeeder::class);
+        $this->call(YemeniDemoStoresSeeder::class);
 
         foreach (['فخار وخزف', 'نسيج وتطريز', 'فضيات وحلي', 'بن وعسل', 'بخور وعطور'] as $index => $name) {
             Category::query()->updateOrCreate(

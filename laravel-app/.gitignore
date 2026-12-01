@@ -6,6 +6,8 @@
 /public/hot
 /public/js/filament
 /public/storage
+/storage/app/models/clip-vit-base-patch32/
+/python/__pycache__/
 /storage/*.key
 /storage/pail
 /vendor

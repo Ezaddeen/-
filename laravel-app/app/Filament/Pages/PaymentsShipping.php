@@ -36,7 +36,7 @@ class PaymentsShipping extends Page
     // يسجل نتيجة مراجعة الدفعة ولا ينفذ عملية مالية خارجية.
     public function updatePayment(int $id, string $status): void
     {
-        abort_unless(in_array($status, ['بانتظار المراجعة', 'عند الاستلام', 'بانتظار التواصل', 'تم التأكيد', 'مرفوض'], true), 422);
+        abort_unless(in_array($status, ['بانتظار المراجعة', 'عند الاستلام', 'بانتظار التواصل', 'محاكاة - غير مدفوع', 'تم التأكيد', 'مرفوض'], true), 422);
         $order = Order::query()->findOrFail($id);
         $order->update(['payment_status' => $status]);
         AuditLog::create(['user_id' => auth()->id(), 'action' => 'review_payment', 'entity_type' => Order::class, 'entity_id' => $id, 'description' => 'مراجعة دفعة الطلب '.$order->reference.' وحالة الدفع '.$status]);
